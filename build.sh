@@ -1,7 +1,9 @@
 #!/bin/zsh
 # Builds PomoGlass.app next to this script, with swiftc only (no Xcode project).
-# Usage: ./build.sh [--install]
+# Usage: ./build.sh [--install | --release]
 #   --install  also copies the app to ~/Applications and opens it
+#   --release  builds a universal (Apple Silicon + Intel) app and zips it to
+#              build/PomoGlass-<version>.zip for a GitHub release / the Homebrew cask
 set -euo pipefail
 cd "$(dirname "$0")"
 
@@ -13,9 +15,20 @@ APP="build/$NAME.app"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 
-swiftc -O -parse-as-library -swift-version 5 \
-  -target "$(uname -m)-apple-macos26.0" \
-  PomoGlass.swift -o "$APP/Contents/MacOS/$NAME"
+compile() {   # compile <arch> <output>
+  swiftc -O -parse-as-library -swift-version 5 \
+    -target "$1-apple-macos26.0" \
+    PomoGlass.swift -o "$2"
+}
+
+if [[ "${1:-}" == "--release" ]]; then
+  compile arm64  "build/$NAME-arm64"
+  compile x86_64 "build/$NAME-x86_64"
+  lipo -create "build/$NAME-arm64" "build/$NAME-x86_64" -output "$APP/Contents/MacOS/$NAME"
+  rm "build/$NAME-arm64" "build/$NAME-x86_64"
+else
+  compile "$(uname -m)" "$APP/Contents/MacOS/$NAME"
+fi
 
 # Translations (en, tr, ...): macOS picks the user's system language.
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
@@ -45,6 +58,14 @@ PLIST
 # Gatekeeper warnings needs a Developer ID signature and notarization.
 codesign --force --sign - "$APP" >/dev/null
 echo "Built $APP"
+
+if [[ "${1:-}" == "--release" ]]; then
+  ZIP="build/$NAME-$VERSION.zip"
+  rm -f "$ZIP"
+  ditto -c -k --keepParent "$APP" "$ZIP"   # ditto keeps the bundle's signature intact
+  echo "Release archive: $ZIP"
+  shasum -a 256 "$ZIP"
+fi
 
 if [[ "${1:-}" == "--install" ]]; then
   pkill -x "$NAME" 2>/dev/null || true
