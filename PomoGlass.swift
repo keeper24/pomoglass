@@ -406,8 +406,8 @@ enum PomoGlassLogo {
 }
 
 // MARK: - Glass sounds
-// Every UI sound is synthesised at launch: a struck-glass tone (a few inharmonic
-// partials with fast, frequency-dependent decay). No audio files, one family of sounds.
+// Every UI sound is synthesised at launch: a short, soft, low thud (a pure tone that
+// fades quickly). No audio files.
 // Muted when the user turns UI sounds off here or in macOS (Sound › "Play user
 // interface sound effects").
 
@@ -473,27 +473,30 @@ final class GlassSounds {
         case tap, start, pause, reset, skip, circleOn, circleOff, holdDone, holdCancel
     }
 
-    /// One struck-glass note: frequency (Hz), how long it rings (s), loudness, start offset (s).
+    /// One bottle "bloop": frequency it settles on (Hz), how long it rings (s), loudness, start offset (s).
     private struct Note {
         var freq: Double
         var ring: Double
         var gain: Double = 1
         var at: Double = 0
-        var dull = false        // fewer, softer overtones: a muffled tap
+        var dull = false        // no pitch drop and no overtone: a muffled thud
     }
 
-    /// Small, low and short on purpose: tactile ticks, not chimes.
+    /// Soft, low, closed thuds (165-220 Hz pure tones). The two-step "bl-oop" shape below is
+    /// kept for non-dull notes but no cue uses it now: it sounded open and restless.
     private static func notes(for cue: Cue) -> [Note] {
         switch cue {
-        case .tap:        [Note(freq: 1100, ring: 0.03, gain: 0.6)]
-        case .start:      [Note(freq: 880, ring: 0.06), Note(freq: 1175, ring: 0.08, at: 0.05)]
-        case .pause:      [Note(freq: 1175, ring: 0.06), Note(freq: 880, ring: 0.08, at: 0.05)]
-        case .reset:      [Note(freq: 988, ring: 0.09, gain: 0.8)]
-        case .skip:       [Note(freq: 988, ring: 0.05, gain: 0.8), Note(freq: 1319, ring: 0.06, gain: 0.8, at: 0.04)]
-        case .circleOn:   [Note(freq: 1319, ring: 0.06, gain: 0.7)]
-        case .circleOff:  [Note(freq: 988, ring: 0.05, gain: 0.6)]
-        case .holdDone:   [Note(freq: 1319, ring: 0.07), Note(freq: 1047, ring: 0.08, at: 0.06), Note(freq: 880, ring: 0.12, at: 0.12)]
-        case .holdCancel: [Note(freq: 523, ring: 0.05, gain: 0.7, dull: true)]
+        // Every cue is the same soft, closed thud as a short press on the reset button: one
+        // pure low tone, no sharp start. Cues differ only in pitch, and two-note cues step down.
+        case .tap:        [Note(freq: 196, ring: 0.05, gain: 0.8, dull: true)]
+        case .start:      [Note(freq: 220, ring: 0.05, gain: 0.85, dull: true)]
+        case .pause:      [Note(freq: 185, ring: 0.05, gain: 0.85, dull: true)]
+        case .reset:      [Note(freq: 165, ring: 0.05, gain: 0.85, dull: true)]
+        case .skip:       [Note(freq: 220, ring: 0.045, gain: 0.75, dull: true), Note(freq: 185, ring: 0.05, gain: 0.8, at: 0.07, dull: true)]
+        case .circleOn:   [Note(freq: 220, ring: 0.05, gain: 0.75, dull: true)]
+        case .circleOff:  [Note(freq: 185, ring: 0.05, gain: 0.7, dull: true)]
+        case .holdDone:   [Note(freq: 220, ring: 0.045, gain: 0.8, dull: true), Note(freq: 165, ring: 0.06, gain: 0.85, at: 0.08, dull: true)]
+        case .holdCancel: [Note(freq: 165, ring: 0.05, gain: 0.8, dull: true)]      // the reference sound
         }
     }
 
@@ -502,21 +505,23 @@ final class GlassSounds {
     /// Renders a cue to mono samples (also used to check the sounds offline).
     static func render(_ cue: Cue) -> [Float] {
         let notes = notes(for: cue)
-        let length = notes.map { $0.at + $0.ring * 6 }.max() ?? 0.2
+        let step = 0.022, glide = 0.006, hold = 0.015          // "bl" length, its slide down, "oop" hold (s)
+        let length = notes.map { $0.at + step + hold + $0.ring * 7 }.max() ?? 0.3
         var out = [Float](repeating: 0, count: Int(length * sampleRate))
-        // A struck glass, kept mellow: the fundamental plus one soft inharmonic partial.
-        let partials: [(ratio: Double, amp: Double, decay: Double)] = [(1, 1, 1), (2.32, 0.18, 0.4)]
         for n in notes {
             let start = Int(n.at * sampleRate)
-            let used = n.dull ? Array(partials.prefix(1)) : partials
+            var phase = 0.0
             for i in 0..<(out.count - start) {
                 let t = Double(i) / sampleRate
-                let attack = min(1, t / 0.004)                       // 4 ms: soft, no click
-                var v = 0.0
-                for p in used {
-                    v += p.amp * sin(2 * .pi * n.freq * p.ratio * t) * exp(-t / (n.ring * p.decay))
-                }
-                out[start + i] += Float(v * attack * n.gain * 0.07)
+                // 0 during "bl", 1 once on the note; a short smooth slide in between.
+                let x = n.dull ? 1 : min(1, max(0, (t - step) / glide))
+                let onNote = x * x * (3 - 2 * x)
+                phase += 2 * .pi * n.freq * (1 + 0.22 * (1 - onNote)) / sampleRate
+                let attack = sin(.pi / 2 * min(1, t / 0.004))
+                let level = n.dull ? 1 : 0.55 + 0.45 * onNote          // the "oop" swells past the "bl"
+                let tail = exp(-max(0, t - (n.dull ? 0 : step + hold)) / n.ring)
+                let onset = n.dull ? 0 : 0.3 * sin(2 * phase) * exp(-t / 0.005)   // Bottle's bright first instant
+                out[start + i] += Float((sin(phase) * level + onset) * attack * tail * n.gain * 0.16)
             }
         }
         return out
@@ -807,6 +812,7 @@ struct MenuBox<Value: Hashable>: View {
     let options: [Value]
     let width: CGFloat
     let title: (Value) -> String
+    @State private var frame: CGRect = .zero          // in window coordinates, to place the menu
 
     init(selection: Binding<Value>, options: [Value], width: CGFloat, title: @escaping (Value) -> String) {
         _selection = selection
@@ -815,14 +821,10 @@ struct MenuBox<Value: Hashable>: View {
         self.title = title
     }
 
+    // A plain button that pops up a native NSMenu. SwiftUI's Menu only reacted to clicks on
+    // its text and chevron, not on the rest of the capsule.
     var body: some View {
-        Menu {
-            Picker("", selection: $selection) {
-                ForEach(options, id: \.self) { Text(title($0)).tag($0) }
-            }
-            .pickerStyle(.inline)
-            .labelsHidden()
-        } label: {
+        Button(action: showMenu) {
             HStack(spacing: 4) {
                 Text(title(selection)).lineLimit(1)
                 Spacer(minLength: 4)
@@ -832,13 +834,42 @@ struct MenuBox<Value: Hashable>: View {
             .padding(.horizontal, 10)
             .frame(width: width, height: 22)
             .platter(Capsule(), Density.off)
+            .contentShape(Capsule())
         }
-        .menuStyle(.button)
         .buttonStyle(.plain)
-        .menuIndicator(.hidden)
         .fixedSize()
+        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame = $0 }
+        .accessibilityAddTraits(.isButton)
         .accessibilityValue(title(selection))
     }
+
+    private func showMenu() {
+        let menu = NSMenu()
+        for option in options {
+            let item = NSMenuItem(title: title(option), action: #selector(MenuAction.fire), keyEquivalent: "")
+            let action = MenuAction { selection = option }
+            item.target = action
+            item.representedObject = action                 // keeps the target alive while the menu is open
+            item.state = option == selection ? .on : .off
+            menu.addItem(item)
+        }
+        let selected = menu.items.first { $0.state == .on }
+        // Put the selected item over the capsule, as a native pop-up button does.
+        var point = NSEvent.mouseLocation
+        if let window = NSApp.keyWindow, let content = window.contentView, frame != .zero {
+            let local = NSPoint(x: frame.minX, y: content.bounds.height - frame.maxY)
+            point = window.convertPoint(toScreen: local)
+            point.y += frame.height - 2
+        }
+        menu.popUp(positioning: selected, at: point, in: nil)
+    }
+}
+
+/// Target for an NSMenuItem that runs a closure.
+final class MenuAction: NSObject {
+    private let run: () -> Void
+    init(_ run: @escaping () -> Void) { self.run = run }
+    @objc func fire() { run() }
 }
 
 /// Capsule tile button (alarm actions, settings rows).
@@ -1231,7 +1262,7 @@ struct PopoverView: View {
                 settingsRow(L("Sound")) {
                     MenuBox(selection: $model.alarmSound, options: PomodoroModel.sounds, width: Self.menuWidth) { $0 }
                 }
-                .onChange(of: model.alarmSound) { _, new in model.playSound(new) }
+                .onChange(of: model.alarmSound) { _, new in if !reserveLayout { model.playSound(new) } }   // the hidden copy must not play it a second time
                 settingsRow(L("Language")) {
                     MenuBox(selection: $model.language, options: AppLanguage.allCases, width: Self.menuWidth) { $0.title }
                 }

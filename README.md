@@ -18,7 +18,7 @@ it carries. No colours, no tints.
 - **Focus, short break, long break.** 25 / 5 / 15 minutes by default. Adjust the selected mode's length with the small arrows in the mode tile; lengths are remembered between launches.
 - **Session circles.** One circle per focus session, so the number of circles is how many sessions until the long break: full = done, empty = not done. Click a circle to correct the count. After the last one comes a long break, and then the circles reset. To empty them by hand, press and hold the reset button (a clock in a circular arrow) in the top-right corner until its ring closes. The number of circles per cycle can be set (2–7).
 - **Alarm.** The chosen system sound plays three times, louder than the UI sounds, plus a notification with **Stop alarm** and **Start break / Start focus** actions.
-- **Glass sounds.** Soft struck-glass sounds for start, pause, skip, reset and the other controls, synthesised in the app (no audio files). They can be turned off in Settings and follow macOS's UI sound effects setting.
+- **UI sounds.** Soft, low thuds for start, pause, skip, reset and the other controls, synthesised in the app (no audio files). They can be turned off in Settings and follow macOS's UI sound effects setting.
 - **Menu bar.** Shows a timer icon while idle; once a phase starts, only the remaining time, dimmed while paused.
 - **Settings.** Circles per cycle, auto-start of the next phase, alarm sound, language, UI sounds, open at login, quit.
 - **Languages.** English and Turkish. Follows the system language by default, or can be set in Settings.
