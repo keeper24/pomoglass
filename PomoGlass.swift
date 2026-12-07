@@ -1268,7 +1268,7 @@ struct PopoverView: View {
                 }
                 .help(L("Changing the language restarts PomoGlass"))
                 settingsRow(L("UI sounds")) { Toggle("", isOn: $model.uiSounds).labelsHidden() }
-                    .help(L("Soft glass sounds for buttons. Follows macOS's UI sound effects setting."))
+                    .help(L("Soft sounds for buttons. Follows macOS's UI sound effects setting."))
                 settingsRow(L("Open at login")) { Toggle("", isOn: $model.launchAtLogin).labelsHidden() }
             }
             .settingsTile()
