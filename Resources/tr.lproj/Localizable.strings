@@ -1,0 +1,61 @@
+/* PomoGlass: Türkçe */
+
+/* Phases */
+"Focus" = "Odak";
+"Short Break" = "Kısa Mola";
+"Long Break" = "Uzun Mola";
+"Short" = "Kısa";
+"Long" = "Uzun";
+
+/* Timer */
+"Ready" = "Hazır";
+"Running" = "Çalışıyor";
+"Paused" = "Duraklatıldı";
+"%@, %@ remaining" = "%1$@, %2$@ kaldı";
+"%ld min" = "%ld dk";
+
+/* Sessions */
+"Session %ld of %ld" = "Oturum %1$ld / %2$ld";
+"done" = "bitti";
+"not done" = "bitmedi";
+"Click to correct the count" = "Sayıyı düzeltmek için tıkla";
+
+/* Controls */
+"Start" = "Başlat";
+"Pause" = "Duraklat";
+"Start (Space)" = "Başlat (Boşluk)";
+"Pause (Space)" = "Duraklat (Boşluk)";
+"Reset timer" = "Zamanlayıcıyı sıfırla";
+"Skip to next phase" = "Sonraki aşamaya geç";
+"Settings" = "Ayarlar";
+"Quit PomoGlass" = "PomoGlass'tan çık";
+
+/* Alarm and notifications */
+"Stop alarm" = "Alarmı durdur";
+"Start focus" = "Odağa başla";
+"Start break" = "Molaya başla";
+"Break time!" = "Mola zamanı!";
+"Focus time!" = "Odak zamanı!";
+"Focus session done" = "Odak oturumu bitti";
+"Break's over" = "Mola bitti";
+"Time for a short break." = "Kısa mola zamanı.";
+"Time for a long break." = "Uzun mola zamanı.";
+"Back to focus." = "Odaklanma zamanı.";
+
+/* Settings */
+"Circles per cycle" = "Döngüdeki daire";
+"Number of focus sessions before the long break" = "Uzun moladan önceki odak oturumu sayısı";
+"Auto-start next phase" = "Sonraki aşamayı otomatik başlat";
+"Sound" = "Ses";
+"Open at login" = "Girişte aç";
+"Reset cycle" = "Döngüyü sıfırla";
+"Hold to reset the cycle (empties the circles)" = "Döngüyü sıfırlamak için basılı tut (daireleri boşaltır)";
+"Language" = "Dil";
+"System" = "Sistem";
+"Changing the language restarts PomoGlass" = "Dili değiştirmek PomoGlass'ı yeniden başlatır";
+"UI sounds" = "Arayüz sesleri";
+"Soft glass sounds for buttons. Follows macOS's UI sound effects setting." = "Düğmeler için yumuşak cam sesleri. macOS'un arayüz ses efektleri ayarına uyar.";
+"Length of this phase" = "Bu aşamanın süresi";
+"%@ length" = "%@ süresi";
+"Timer" = "Zamanlayıcı";
+"Alarm & look" = "Alarm ve görünüm";
