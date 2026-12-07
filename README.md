@@ -37,7 +37,18 @@ it carries. No colours, no tints.
 - macOS 26 (Tahoe) or later
 - Xcode 26 or later to build (the Liquid Glass SDK). No Xcode project is needed: the build uses `swiftc` directly.
 
-## Build and install
+## Install with Homebrew
+
+```sh
+brew install --cask keeper24/tap/pomoglass
+```
+
+This installs a prebuilt universal app (Apple Silicon and Intel) into `/Applications`.
+The app is signed ad hoc, not notarized, so the cask clears macOS's quarantine flag
+after installing; otherwise macOS would refuse to open it. If you'd rather not, build
+it yourself as below. Update with `brew upgrade --cask pomoglass`.
+
+## Build from source
 
 ```sh
 git clone https://github.com/keeper24/pomoglass.git
@@ -48,9 +59,8 @@ cd pomoglass
 `build.sh` builds `build/PomoGlass.app`. With `--install` it also copies the app to
 `~/Applications` and opens it. Run `./build.sh` alone to build without installing.
 
-The app is signed ad hoc, which is enough to run it on the Mac that built it. A
-prebuilt download would need a Developer ID signature and notarization to open without
-Gatekeeper warnings.
+The app is signed ad hoc, which is enough to run it on the Mac that built it.
+`./build.sh --release` builds the universal zip used for GitHub releases and the cask.
 
 ## Privacy
 
