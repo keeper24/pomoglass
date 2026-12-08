@@ -1308,9 +1308,16 @@ private extension View {
 /// reserves that room. The visible panel is pinned to the top and grows or shrinks inside
 /// it, so the window never resizes mid-animation (resizing made the content jump, because
 /// AppKit draws one frame at the old position). The room below is fully transparent.
+/// Whether the panel is on screen, for the open/close animation.
+final class PanelPresence: ObservableObject {
+    @Published var shown = false
+}
+
 struct PanelRoot: View {
     @ObservedObject var model: PomodoroModel
+    @ObservedObject var presence: PanelPresence
     var onSize: (CGSize) -> Void
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     static let margin: CGFloat = 14
 
@@ -1321,7 +1328,10 @@ struct PanelRoot: View {
                 .disabled(true)                 // no keyboard shortcuts from the copy
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
+            // Opens like a menu bar extra: drops in from just under the icon, slightly
+            // smaller, while the window fades in. Reduce Motion keeps only the fade.
             PopoverView(model: model)
+                .scaleEffect(presence.shown || reduceMotion ? 1 : 0.94, anchor: .top)
         }
             .padding(Self.margin)
             .fixedSize()
@@ -1345,6 +1355,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: GlassPanel!
     private var outsideClickMonitor: Any?
     private var lastHide = Date.distantPast
+    private let presence = PanelPresence()
+    private var isHiding = false
+    private var showCount = 0              // a newer show cancels a running hide
     private var cancellable: AnyCancellable?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -1374,10 +1387,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
         panel.isMovable = false
         panel.hidesOnDeactivate = false
+        panel.animationBehavior = .none                 // our own fade and scale below
         panel.appearance = NSAppearance(named: .darkAqua)
         panel.onEscape = { [weak self] in self?.hidePanel() }
 
-        let hosting = NSHostingView(rootView: PanelRoot(model: model) { [weak self] size in
+        let hosting = NSHostingView(rootView: PanelRoot(model: model, presence: presence) { [weak self] size in
             self?.resizePanel(to: size)
         })
         hosting.sizingOptions = []
@@ -1443,7 +1457,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func togglePanel() {
-        if panel.isVisible { hidePanel(); return }
+        if panel.isVisible && !isHiding { hidePanel(); return }
         if Date().timeIntervalSince(lastHide) < 0.4 { return }
         showPanel()
     }
@@ -1473,7 +1487,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             top = vf.maxY - 6 + margin
         }
         panel.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height), display: true)
+        let alreadyOpen = panel.isVisible && !isHiding
+        showCount += 1
+        isHiding = false
+        if !panel.isVisible { panel.alphaValue = 0 }
         panel.makeKeyAndOrderFront(nil)
+        if !alreadyOpen {
+            NSAnimationContext.runAnimationGroup { ctx in
+                ctx.duration = 0.2
+                ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.animator().alphaValue = 1
+            }
+            withAnimation(.spring(duration: 0.32, bounce: 0.12)) { presence.shown = true }
+        }
         if outsideClickMonitor == nil {
             outsideClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
                 MainActor.assumeIsolated {
@@ -1488,9 +1514,24 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func hidePanel() {
         guard panel.isVisible else { return }
+        guard !isHiding else { return }
+        isHiding = true
         lastHide = Date()
-        panel.orderOut(nil)
         if let m = outsideClickMonitor { NSEvent.removeMonitor(m); outsideClickMonitor = nil }
+        let count = showCount
+        withAnimation(.easeIn(duration: 0.16)) { presence.shown = false }
+        NSAnimationContext.runAnimationGroup({ ctx in
+            ctx.duration = 0.16
+            ctx.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            panel.animator().alphaValue = 0
+        }, completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.showCount == count else { return }   // reopened meanwhile
+                self.panel.orderOut(nil)
+                self.panel.alphaValue = 1
+                self.isHiding = false
+            }
+        })
     }
 
     /// Keep the top edge pinned under the menu bar while the content grows or shrinks.
