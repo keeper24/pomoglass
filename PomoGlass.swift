@@ -1423,27 +1423,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateStatusItem() {
         guard let button = statusItem.button else { return }
         let font = NSFont.monospacedDigitSystemFont(ofSize: NSFont.systemFontSize, weight: .regular)
+        // Both states are template images, so macOS tints them like every other menu bar
+        // item: dimmed on a display whose menu bar isn't active, adapted to the wallpaper.
+        // (A coloured attributed title would skip that.)
         if model.hasStarted {
-            let paused = !model.isRunning
-            let title = NSAttributedString(string: model.timeString, attributes: [
-                .font: font,
-                .baselineOffset: -1,          // digits sit ~1 pt high next to other menu bar items
-                .foregroundColor: NSColor.labelColor.withAlphaComponent(paused ? 0.45 : 1),
-            ])
-            if button.image != nil { button.image = nil }
-            if button.attributedTitle != title { button.attributedTitle = title }
-            button.imagePosition = .noImage
-            // Widest digits, so the item never jitters as the time changes.
-            let digits = NSAttributedString(string: "00:00", attributes: [.font: font]).size().width
-            setStatusLength(ceil(digits) + Self.sidePadding * 2)
-        } else {
-            if button.image == nil { button.image = PomoGlassLogo.menuBarImage() }
-            if !button.title.isEmpty { button.title = "" }
-            button.imagePosition = .imageOnly
-            setStatusLength((button.image?.size.width ?? 18) + Self.sidePadding * 2)
+            let key = "\(model.timeString)|\(model.isRunning)"
+            if key != shownTimeKey {
+                shownTimeKey = key
+                button.image = Self.timeImage(model.timeString, font: font, alpha: model.isRunning ? 1 : 0.45)
+            }
+        } else if shownTimeKey != "logo" {
+            shownTimeKey = "logo"
+            button.image = PomoGlassLogo.menuBarImage()
         }
+        if !button.title.isEmpty { button.title = "" }
+        button.imagePosition = .imageOnly
+        setStatusLength((button.image?.size.width ?? 18) + Self.sidePadding * 2)
         let state = model.isRunning ? model.phase.title : L("Paused")
         button.toolTip = model.hasStarted ? "\(state) · \(model.timeString)" : "PomoGlass"
+    }
+
+    private var shownTimeKey = ""
+
+    /// The remaining time as a template image (dimmed while paused), as wide as "00:00" so
+    /// the item never jitters, with the digits centred on the menu bar's middle.
+    private static func timeImage(_ text: String, font: NSFont, alpha: CGFloat) -> NSImage {
+        let string = NSAttributedString(string: text, attributes: [
+            .font: font, .foregroundColor: NSColor.black.withAlphaComponent(alpha),
+        ])
+        let width = ceil(NSAttributedString(string: "00:00", attributes: [.font: font]).size().width)
+        let height = NSStatusBar.system.thickness
+        let image = NSImage(size: NSSize(width: width, height: height), flipped: false) { rect in
+            let size = string.size()
+            // Line box origin = baseline - |descender|; centre the cap height (digit height).
+            let baseline = ((rect.height - font.capHeight) / 2).rounded()
+            string.draw(at: NSPoint(x: (rect.width - size.width) / 2, y: baseline + font.descender))
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = text
+        return image
     }
 
     /// Extra space left and right of the menu bar item's content. macOS 26+ already adds

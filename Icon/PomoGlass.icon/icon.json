@@ -1,0 +1,17 @@
+{
+  "fill" : {
+    "solid" : "display-p3:0.74000,0.74500,0.76000,1.00000"
+  },
+  "groups" : [
+    {
+      "layers" : [
+        { "glass" : false, "image-name" : "icon.png", "name" : "icon" }
+      ],
+      "shadow" : { "kind" : "none", "opacity" : 0 },
+      "translucency" : { "enabled" : false, "value" : 0 }
+    }
+  ],
+  "supported-platforms" : {
+    "squares" : [ "macOS" ]
+  }
+}

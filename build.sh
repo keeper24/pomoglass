@@ -9,7 +9,7 @@ cd "$(dirname "$0")"
 
 NAME=PomoGlass
 BUNDLE_ID=io.github.keeper24.pomoglass
-VERSION=1.0.3
+VERSION=1.0.4
 APP="build/$NAME.app"
 
 rm -rf "$APP"
@@ -33,6 +33,20 @@ fi
 # Translations (en, tr, ...): macOS picks the user's system language.
 cp -R Resources/*.lproj "$APP/Contents/Resources/"
 
+# App icon: Icon/PomoGlass.icon (Icon Composer format) compiled by Xcode's actool into
+# Assets.car (Liquid Glass, with dark/clear/tinted looks) plus a fallback .icns.
+ICON_KEYS=""
+if [[ -d Icon/PomoGlass.icon ]]; then
+  if xcrun actool Icon/PomoGlass.icon --compile "$APP/Contents/Resources" \
+       --platform macosx --minimum-deployment-target 26.0 --app-icon PomoGlass \
+       --output-partial-info-plist build/icon-info.plist >/dev/null 2>build/actool.log; then
+    ICON_KEYS="<key>CFBundleIconName</key><string>PomoGlass</string><key>CFBundleIconFile</key><string>PomoGlass</string>"
+  else
+    echo "warning: app icon not compiled (see build/actool.log)" >&2
+    [[ "${1:-}" == "--release" ]] && exit 1
+  fi
+fi
+
 cat > "$APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -50,6 +64,7 @@ cat > "$APP/Contents/Info.plist" <<PLIST
   <key>LSMinimumSystemVersion</key><string>26.0</string>
   <key>LSUIElement</key><true/>
   <key>NSHighResolutionCapable</key><true/>
+  $ICON_KEYS
 </dict>
 </plist>
 PLIST

@@ -1,3 +1,5 @@
+<p align="center"><img src="docs/icon.png" alt="PomoGlass app icon: a white stopwatch on a frosted grey glass square" width="128"></p>
+
 # PomoGlass
 
 A Pomodoro timer for the macOS menu bar, made of Liquid Glass.
@@ -44,6 +46,9 @@ brew install --cask keeper24/tap/pomoglass
 ```
 
 This installs a prebuilt universal app (Apple Silicon and Intel) into `/Applications`.
+Building needs Xcode (not only the command line tools): `actool` compiles the app icon,
+`Icon/PomoGlass.icon`, which you can open and edit in Icon Composer.
+
 The app is signed ad hoc, not notarized, so the cask clears macOS's quarantine flag
 after installing; otherwise macOS would refuse to open it. If you'd rather not, build
 it yourself as below. Update with `brew upgrade --cask pomoglass`.
