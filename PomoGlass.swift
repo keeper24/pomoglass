@@ -393,14 +393,42 @@ final class PomodoroModel: NSObject, ObservableObject, UNUserNotificationCenterD
 
 // MARK: - Logo
 
-/// The menu bar logo: the system timer symbol, sized and weighted like the other menu bar
-/// icons (15 pt semibold, centred like them).
+/// The menu bar logo: the stopwatch from the app icon (not an SF Symbol: their licence
+/// rules them out as an app's logo), about the size of the other menu bar icons.
 enum PomoGlassLogo {
+    /// The app icon's stopwatch, redrawn as a template image for the menu bar.
+    /// Proportions are measured from the icon, in units of the ring's outer radius.
     static func menuBarImage() -> NSImage? {
-        let config = NSImage.SymbolConfiguration(pointSize: 15, weight: .semibold)
-        let image = NSImage(systemSymbolName: "timer", accessibilityDescription: "PomoGlass")?
-            .withSymbolConfiguration(config)
-        image?.isTemplate = true
+        let height: CGFloat = 17
+        let R = height / 2.3                                  // crown top to ring bottom = 2.3 R
+        let size = NSSize(width: ceil(2 * R) + 1, height: height)
+        let image = NSImage(size: size, flipped: true) { rect in
+            NSColor.black.set()
+            let c = NSPoint(x: rect.midX, y: rect.maxY - R)
+            func point(_ degrees: CGFloat, _ r: CGFloat) -> NSPoint {   // 0° = 12 o'clock, clockwise
+                let a = (degrees - 90) * .pi / 180
+                return NSPoint(x: c.x + cos(a) * r * R, y: c.y + sin(a) * r * R)
+            }
+            func line(_ from: NSPoint, _ to: NSPoint, _ width: CGFloat) {
+                let p = NSBezierPath(); p.move(to: from); p.line(to: to)
+                p.lineWidth = width * R; p.lineCapStyle = .round; p.stroke()
+            }
+            // ring
+            let ring = NSBezierPath(ovalIn: NSRect(x: c.x - 0.893 * R, y: c.y - 0.893 * R, width: 1.786 * R, height: 1.786 * R))
+            ring.lineWidth = 0.213 * R; ring.stroke()
+            // crown and neck
+            let crown = NSRect(x: c.x - 0.279 * R, y: c.y - 1.3 * R, width: 0.558 * R, height: 0.19 * R)
+            NSBezierPath(roundedRect: crown, xRadius: 0.095 * R, yRadius: 0.095 * R).fill()
+            NSRect(x: c.x - 0.107 * R, y: crown.maxY - 0.02 * R, width: 0.213 * R, height: c.y - 0.85 * R - crown.maxY).fill()
+            // side button at about half past one
+            line(point(46, 0.95), point(46, 1.07), 0.165)
+            // hand pointing to 2 o'clock, and the hub
+            line(c, point(60, 0.59), 0.165)
+            NSBezierPath(ovalIn: NSRect(x: c.x - 0.165 * R, y: c.y - 0.165 * R, width: 0.33 * R, height: 0.33 * R)).fill()
+            return true
+        }
+        image.isTemplate = true
+        image.accessibilityDescription = "PomoGlass"
         return image
     }
 }
